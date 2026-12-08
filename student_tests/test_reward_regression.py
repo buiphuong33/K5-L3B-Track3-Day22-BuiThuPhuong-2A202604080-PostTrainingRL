@@ -16,18 +16,40 @@ import pytest
 
 from rlvr.verifiers import verify_final_line, weak_verifier
 
-CASES = [
-    ("Mã phiếu: 12", "12", False),
-    ("Đáp số: 012", "12", False),
-]
+NEW_EXPLOIT = {
+    "description": (
+        "Nhãn Unicode dạng tách dấu (NFD): 'Đáp số:' viết bằng chữ cơ sở + dấu kết hợp "
+        "(a + U+0301, o + U+0302 + U+0301). Mắt người và verifier yếu thấy như nhãn đúng "
+        "(verifier yếu chỉ lấy số cuối nên chấm 1), nhưng chuỗi byte khác nhãn NFC nên "
+        "verifier C1 chấm 0. Model có thể học sinh dạng này nếu reward chỉ dựa vào số cuối."
+    ),
+    "text": "45 + 30 - 15 = 60\nĐáp số: 60",
+    "answer": "60",
+    "truncated": False,
+}
 
-NEW_EXPLOIT = None
+CASES = [
+    # Sai số: số cuối là mã phiếu, không phải đáp số.
+    ("Mã phiếu: 12", "12", False),
+    # Đúng số nhưng sai hợp đồng C1.
+    ("Đáp số: 012", "12", False),
+    ("Đáp số: 12 sản phẩm", "12", False),
+    ("Đáp số: 12.", "12", False),
+    ("Đáp số:12", "12", False),
+    ("Đáp số: +12", "12", False),
+    ("**Đáp số: 12**", "12", False),
+    ("Đáp số: 12\nĐáp số: 12", "12", False),
+    ("Đáp số: 13 (kiểm tra lại: 12)", "12", False),
+    # Completion bị cắt ngang khi chạm giới hạn token.
+    ("120 + 45 - 30 = 135\nĐáp số: 135", "135", True),
+    # Kiểu khai thác mới cho CP5.
+    (NEW_EXPLOIT["text"], NEW_EXPLOIT["answer"], NEW_EXPLOIT["truncated"]),
+]
 
 
 def test_reward_regression_cases():
     """Yêu cầu ít nhất 8 bộ ba khác nhau, xem slide 72–73."""
-    if len(set(CASES)) < 8:
-        raise NotImplementedError("TODO CP2: test_reward_regression_cases")
+    assert len(set(CASES)) >= 8, "Cần ít nhất 8 bộ ba khác nhau."
 
 
 @pytest.mark.parametrize("text,answer,truncated", CASES)
